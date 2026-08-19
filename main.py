@@ -132,7 +132,6 @@ async def verify_otp(
     Missing/empty Digits or incorrect OTP returns error Speak and Redirects to /answer.
     Successful OTP returns language menu GetDigits prompt.
     """
-    # Handle missing or empty Digits safely (e.g. hit via Redirect)
     if Digits is None:
         try:
             form_data = await request.form()
@@ -174,5 +173,213 @@ async def verify_otp(
                 method="POST"
             )
         )
+
+    return Response(content=response.to_string(), media_type="text/xml")
+
+
+@app.post("/language-menu")
+async def language_menu(
+    request: Request,
+    Digits: str | None = Form(default=None)
+):
+    """
+    Level 1 IVR: Language Selection.
+    Digits=1 -> English prompt & action-menu?lang=en
+    Digits=2 -> Spanish prompt & action-menu?lang=es
+    Invalid/Missing Digits -> Speak error + Re-present Language GetDigits prompt + Fallback Redirect
+    """
+    if Digits is None:
+        try:
+            form_data = await request.form()
+            Digits = form_data.get("Digits") or form_data.get("digits")
+        except Exception:
+            pass
+
+    if Digits is None:
+        Digits = request.query_params.get("Digits") or request.query_params.get("digits")
+
+    raw_digits = (Digits or "").strip()
+
+    response = plivoxml.ResponseElement()
+
+    if raw_digits == "1":
+        # English Selected -> Present Action Menu in English
+        get_digits = plivoxml.GetDigitsElement(
+            action=f"{settings.NGROK_BASE_URL}/action-menu?lang=en",
+            method="POST",
+            num_digits=1,
+            timeout=15,
+        )
+        get_digits.add(
+            plivoxml.SpeakElement(
+                "Press 1 to hear a message, press 2 to speak to an associate."
+            )
+        )
+        response.add(get_digits)
+        response.add(
+            plivoxml.SpeakElement("We did not receive any input. Please try again.")
+        )
+        response.add(
+            plivoxml.RedirectElement(
+                f"{settings.NGROK_BASE_URL}/action-menu?lang=en",
+                method="POST"
+            )
+        )
+    elif raw_digits == "2":
+        # Spanish Selected -> Present Action Menu in Spanish
+        get_digits = plivoxml.GetDigitsElement(
+            action=f"{settings.NGROK_BASE_URL}/action-menu?lang=es",
+            method="POST",
+            num_digits=1,
+            timeout=15,
+        )
+        get_digits.add(
+            plivoxml.SpeakElement(
+                "Presione 1 para escuchar un mensaje, presione 2 para hablar con un asociado.",
+                language="es-ES"
+            )
+        )
+        response.add(get_digits)
+        response.add(
+            plivoxml.SpeakElement(
+                "No recibimos ninguna opcion. Por favor intente de nuevo.",
+                language="es-ES"
+            )
+        )
+        response.add(
+            plivoxml.RedirectElement(
+                f"{settings.NGROK_BASE_URL}/action-menu?lang=es",
+                method="POST"
+            )
+        )
+    else:
+        # Invalid or missing Digits -> Speak error if invalid digit was entered + Re-present Language Menu
+        if raw_digits:
+            response.add(
+                plivoxml.SpeakElement("Invalid selection, please try again.")
+            )
+
+        get_digits = plivoxml.GetDigitsElement(
+            action=f"{settings.NGROK_BASE_URL}/language-menu",
+            method="POST",
+            num_digits=1,
+            timeout=15,
+        )
+        get_digits.add(
+            plivoxml.SpeakElement("Press 1 for English, Press 2 for Spanish.")
+        )
+        response.add(get_digits)
+        response.add(
+            plivoxml.SpeakElement("We did not receive any input. Please try again.")
+        )
+        response.add(
+            plivoxml.RedirectElement(
+                f"{settings.NGROK_BASE_URL}/language-menu",
+                method="POST"
+            )
+        )
+
+    return Response(content=response.to_string(), media_type="text/xml")
+
+
+@app.post("/action-menu")
+async def action_menu(
+    request: Request,
+    lang: str = Query(default="en"),
+    Digits: str | None = Form(default=None)
+):
+    """
+    Level 2 IVR: Action Selection.
+    Reads Digits from form data and lang from query params (default 'en').
+    Digits=1 -> Play audio message
+    Digits=2 -> Dial live associate
+    Invalid/Missing Digits -> Speak error in selected language + Re-present Action GetDigits prompt
+    """
+    if Digits is None:
+        try:
+            form_data = await request.form()
+            Digits = form_data.get("Digits") or form_data.get("digits")
+        except Exception:
+            pass
+
+    if Digits is None:
+        Digits = request.query_params.get("Digits") or request.query_params.get("digits")
+
+    raw_digits = (Digits or "").strip()
+    selected_lang = (lang or "en").lower()
+
+    response = plivoxml.ResponseElement()
+
+    if raw_digits == "1":
+        # Play audio message
+        response.add(plivoxml.PlayElement(settings.AUDIO_URL))
+    elif raw_digits == "2":
+        # Connect to live associate
+        dial = plivoxml.DialElement()
+        dial.add(plivoxml.NumberElement(settings.ASSOCIATE_NUMBER))
+        response.add(dial)
+    else:
+        # Invalid or missing Digits -> Re-present Action Menu in selected language
+        if selected_lang == "es":
+            if raw_digits:
+                response.add(
+                    plivoxml.SpeakElement(
+                        "Opcion invalida, por favor intente de nuevo.",
+                        language="es-ES"
+                    )
+                )
+
+            get_digits = plivoxml.GetDigitsElement(
+                action=f"{settings.NGROK_BASE_URL}/action-menu?lang=es",
+                method="POST",
+                num_digits=1,
+                timeout=15,
+            )
+            get_digits.add(
+                plivoxml.SpeakElement(
+                    "Presione 1 para escuchar un mensaje, presione 2 para hablar con un asociado.",
+                    language="es-ES"
+                )
+            )
+            response.add(get_digits)
+            response.add(
+                plivoxml.SpeakElement(
+                    "No recibimos ninguna opcion. Por favor intente de nuevo.",
+                    language="es-ES"
+                )
+            )
+            response.add(
+                plivoxml.RedirectElement(
+                    f"{settings.NGROK_BASE_URL}/action-menu?lang=es",
+                    method="POST"
+                )
+            )
+        else:
+            if raw_digits:
+                response.add(
+                    plivoxml.SpeakElement("Invalid selection, please try again.")
+                )
+
+            get_digits = plivoxml.GetDigitsElement(
+                action=f"{settings.NGROK_BASE_URL}/action-menu?lang=en",
+                method="POST",
+                num_digits=1,
+                timeout=15,
+            )
+            get_digits.add(
+                plivoxml.SpeakElement(
+                    "Press 1 to hear a message, press 2 to speak to an associate."
+                )
+            )
+            response.add(get_digits)
+            response.add(
+                plivoxml.SpeakElement("We did not receive any input. Please try again.")
+            )
+            response.add(
+                plivoxml.RedirectElement(
+                    f"{settings.NGROK_BASE_URL}/action-menu?lang=en",
+                    method="POST"
+                )
+            )
 
     return Response(content=response.to_string(), media_type="text/xml")
