@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Plivo IVR Demo — InspireWorks</title>
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background-color: #0f172a;
+      color: #f8fafc;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 480px;
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 16px;
+      padding: 32px;
+      box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.3), 0 8px 10px -6px rgba(0, 0, 0, 0.3);
+    }
+
+    .brand-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background-color: rgba(99, 102, 241, 0.15);
+      color: #818cf8;
+      font-size: 0.75rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      padding: 4px 10px;
+      border-radius: 20px;
+      margin-bottom: 16px;
+    }
+
+    h1 {
+      font-size: 1.5rem;
+      font-weight: 700;
+      color: #ffffff;
+      margin-bottom: 8px;
+    }
+
+    .description {
+      font-size: 0.875rem;
+      color: #94a3b8;
+      line-height: 1.5;
+      margin-bottom: 24px;
+    }
+
+    .form-group {
+      margin-bottom: 20px;
+    }
+
+    label {
+      display: block;
+      font-size: 0.875rem;
+      font-weight: 500;
+      color: #cbd5e1;
+      margin-bottom: 8px;
+    }
+
+    .phone-input-group {
+      display: flex;
+      align-items: center;
+      width: 100%;
+    }
+
+    input[type="text"] {
+      background-color: #0f172a;
+      border: 1px solid #334155;
+      padding: 12px 16px;
+      font-size: 1rem;
+      color: #ffffff;
+      font-family: inherit;
+      outline: none;
+      transition: border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .phone-input-group #countryCode {
+      width: 76px;
+      flex-shrink: 0;
+      border-top-left-radius: 10px;
+      border-bottom-left-radius: 10px;
+      border-top-right-radius: 0;
+      border-bottom-right-radius: 0;
+      border-right: none;
+      text-align: center;
+      padding: 12px 8px;
+      font-weight: 500;
+    }
+
+    .phone-input-group #phoneNumber {
+      flex-grow: 1;
+      border-top-right-radius: 10px;
+      border-bottom-right-radius: 10px;
+      border-top-left-radius: 0;
+      border-bottom-left-radius: 0;
+    }
+
+    .phone-input-group input[type="text"]:focus {
+      border-color: #6366f1;
+      box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.2);
+      position: relative;
+      z-index: 1;
+    }
+
+    input[type="text"]::placeholder {
+      color: #475569;
+    }
+
+    .field-error {
+      color: #f87171;
+      font-size: 0.8rem;
+      margin-top: 6px;
+      display: none;
+    }
+
+    button {
+      width: 100%;
+      background-color: #4f46e5;
+      color: #ffffff;
+      font-family: inherit;
+      font-size: 1rem;
+      font-weight: 600;
+      padding: 14px;
+      border: none;
+      border-radius: 10px;
+      cursor: pointer;
+      transition: background-color 0.2s ease, transform 0.1s ease;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+    }
+
+    button:hover:not(:disabled) {
+      background-color: #4338ca;
+    }
+
+    button:active:not(:disabled) {
+      transform: scale(0.99);
+    }
+
+    button:disabled {
+      background-color: #312e81;
+      color: #a5b4fc;
+      cursor: not-allowed;
+      opacity: 0.8;
+    }
+
+    .result-box {
+      margin-top: 20px;
+      padding: 16px;
+      border-radius: 10px;
+      font-size: 0.875rem;
+      line-height: 1.5;
+      display: none;
+    }
+
+    .result-box.success {
+      display: block;
+      background-color: rgba(16, 185, 129, 0.1);
+      border: 1px solid rgba(16, 185, 129, 0.3);
+      color: #34d399;
+    }
+
+    .result-box.error {
+      display: block;
+      background-color: rgba(239, 68, 68, 0.1);
+      border: 1px solid rgba(239, 68, 68, 0.3);
+      color: #f87171;
+    }
+
+    .result-title {
+      font-weight: 600;
+      margin-bottom: 4px;
+    }
+
+    .meta-text {
+      font-size: 0.75rem;
+      opacity: 0.8;
+      font-family: monospace;
+      margin-top: 6px;
+      word-break: break-all;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="container">
+    <div class="brand-badge">InspireWorks • Voice API</div>
+    <h1>Trigger IVR Call</h1>
+    <p class="description">
+      Enter a phone number in E.164 format (e.g. +919876543210) to receive a demo call with OTP authentication and a language-based IVR menu.
+    </p>
+
+    <form id="callForm" novalidate>
+      <div class="form-group">
+        <label for="phoneNumber">Phone Number</label>
+        <div class="phone-input-group">
+          <input 
+            type="text" 
+            id="countryCode" 
+            name="countryCode" 
+            value="+91"
+            aria-label="Country Code"
+          />
+          <input 
+            type="text" 
+            id="phoneNumber" 
+            name="phoneNumber" 
+            placeholder="9876543210"
+            inputmode="numeric"
+            pattern="[0-9]*"
+            autocomplete="tel-national"
+            aria-label="Local Phone Number"
+          />
+        </div>
+        <div id="fieldError" class="field-error"></div>
+      </div>
+
+      <button type="submit" id="submitBtn">Call Me</button>
+    </form>
+
+    <div id="resultBox" class="result-box"></div>
+  </div>
+
+  <script>
+    const form = document.getElementById('callForm');
+    const countryCodeInput = document.getElementById('countryCode');
+    const phoneNumberInput = document.getElementById('phoneNumber');
+    const fieldError = document.getElementById('fieldError');
+    const submitBtn = document.getElementById('submitBtn');
+    const resultBox = document.getElementById('resultBox');
+
+    // Restrict local number input to digits only as typed
+    phoneNumberInput.addEventListener('input', (e) => {
+      e.target.value = e.target.value.replace(/\D/g, '');
+    });
+
+    // Ensure country code retains leading '+' if edited
+    countryCodeInput.addEventListener('blur', (e) => {
+      let val = e.target.value.trim();
+      if (val && !val.startsWith('+')) {
+        e.target.value = '+' + val;
+      }
+    });
+
+    function showError(message) {
+      fieldError.textContent = message;
+      fieldError.style.display = 'block';
+    }
+
+    function clearError() {
+      fieldError.textContent = '';
+      fieldError.style.display = 'none';
+    }
+
+    function showResult(type, title, detail, meta) {
+      resultBox.className = `result-box ${type}`;
+      let html = `<div class="result-title">${title}</div>`;
+      if (detail) {
+        html += `<div>${detail}</div>`;
+      }
+      if (meta) {
+        html += `<div class="meta-text">${meta}</div>`;
+      }
+      resultBox.innerHTML = html;
+    }
+
+    function hideResult() {
+      resultBox.className = 'result-box';
+      resultBox.innerHTML = '';
+    }
+
+    function validateE164(val) {
+      const trimmed = val.trim();
+      if (!trimmed.startsWith('+')) {
+        return 'Country code must start with a "+" sign.';
+      }
+      const digitsOnly = trimmed.slice(1);
+      if (!/^\d+$/.test(digitsOnly)) {
+        return 'Phone number can only contain digits after the "+" sign.';
+      }
+      if (digitsOnly.length < 10) {
+        return 'Phone number must have at least 10 digits total.';
+      }
+      return null;
+    }
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      clearError();
+      hideResult();
+
+      const countryCode = countryCodeInput.value.trim();
+      const localNumber = phoneNumberInput.value.trim();
+      const fullNumber = countryCode + localNumber;
+
+      const validationError = validateE164(fullNumber);
+
+      if (validationError) {
+        showError(validationError);
+        return;
+      }
+
+      // Disable button during in-flight request
+      submitBtn.disabled = true;
+      submitBtn.textContent = 'Calling...';
+
+      try {
+        const response = await fetch(`/trigger-call?to=${encodeURIComponent(fullNumber)}`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json'
+          }
+        });
+
+        const data = await response.json().catch(() => null);
+
+        if (response.ok) {
+          const requestUuid = data?.plivo_response?.request_uuid || data?.plivo_response?.api_id || '';
+          showResult(
+            'success',
+            'Call triggered successfully! Answer your phone.',
+            `Outbound call initiated to ${data?.target_number || fullNumber}.`,
+            requestUuid ? `Request UUID: ${requestUuid}` : ''
+          );
+        } else {
+          const errorMsg = data?.detail || `Server returned error status ${response.status}`;
+          showResult('error', 'Failed to Trigger Call', errorMsg);
+        }
+      } catch (err) {
+        showResult('error', 'Connection Error', 'Could not reach the server. Is it running?');
+      } finally {
+        submitBtn.disabled = false;
+        submitBtn.textContent = 'Call Me';
+      }
+    });
+  </script>
+</body>
+</html>

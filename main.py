@@ -2,6 +2,9 @@ import plivo
 import plivo.exceptions
 import plivo.xml as plivoxml
 from fastapi import FastAPI, Form, HTTPException, Query, Request, Response
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import RedirectResponse
+from fastapi.staticfiles import StaticFiles
 from config import settings
 
 app = FastAPI(
@@ -9,6 +12,24 @@ app = FastAPI(
     description="FastAPI service for Plivo IVR System with OTP Authentication",
     version="1.0.0",
 )
+
+# Allow CORS for local testing
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+# Mount static directory for frontend
+app.mount("/static", StaticFiles(directory="static"), name="static")
+
+
+@app.get("/")
+async def root():
+    """Redirect root path to static frontend index.html"""
+    return RedirectResponse(url="/static/index.html")
 
 
 @app.on_event("startup")
