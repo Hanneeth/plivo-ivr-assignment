@@ -1,4 +1,6 @@
-from fastapi import FastAPI
+import plivo
+import plivo.exceptions
+from fastapi import FastAPI, HTTPException, Query, Request
 from config import settings
 
 app = FastAPI(
@@ -12,3 +14,79 @@ app = FastAPI(
 async def startup_event():
     print("Plivo IVR System initialized.")
     print(f"Base Tunnel URL: {settings.NGROK_BASE_URL}")
+
+
+@app.post("/trigger-call")
+async def trigger_call(
+    request: Request,
+    to: str | None = Query(
+        default=None,
+        description="Target phone number in E.164 format (e.g. +919876543210)"
+    )
+):
+    """
+    Triggers an outbound call using Plivo API.
+    Target number can be passed via query parameter 'to', JSON body '{"to": "..."}',
+    or fall back to the TO_NUMBER environment variable.
+    """
+    # 1. Determine target number (Query param > JSON body > Env Var)
+    target_number = to
+
+    if not target_number:
+        # Try reading JSON body if available
+        content_type = request.headers.get("content-type", "")
+        if "application/json" in content_type:
+            try:
+                body = await request.json()
+                if isinstance(body, dict):
+                    target_number = body.get("to")
+            except Exception:
+                pass
+
+    if not target_number:
+        target_number = settings.TO_NUMBER
+
+    if not target_number or target_number == "+91XXXXXXXXXX":
+        raise HTTPException(
+            status_code=400,
+            detail="Target phone number is required. Provide 'to' parameter or set TO_NUMBER in .env."
+        )
+
+    # 2. Construct answer_url using NGROK_BASE_URL
+    answer_url = f"{settings.NGROK_BASE_URL}/answer"
+
+    # 3. Call Plivo API to create call
+    try:
+        client = plivo.RestClient(settings.PLIVO_AUTH_ID, settings.PLIVO_AUTH_TOKEN)
+        response = client.calls.create(
+            from_=settings.PLIVO_FROM_NUMBER,
+            to_=target_number,
+            answer_url=answer_url,
+            answer_method="POST",
+        )
+
+        # Build clean JSON response
+        plivo_details = {}
+        for key in ["message", "request_uuid", "call_uuid", "api_id"]:
+            if hasattr(response, key):
+                val = getattr(response, key)
+                plivo_details[key] = val
+
+        return {
+            "status": "success",
+            "message": "Outbound call triggered successfully",
+            "target_number": target_number,
+            "answer_url": answer_url,
+            "plivo_response": plivo_details or str(response)
+        }
+
+    except plivo.exceptions.PlivoRestError as e:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Plivo REST API Error: {str(e)}"
+        )
+    except Exception as e:
+        raise HTTPException(
+            status_code=500,
+            detail=f"Failed to initiate call: {str(e)}"
+        )
